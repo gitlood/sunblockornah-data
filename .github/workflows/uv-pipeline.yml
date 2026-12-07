@@ -1,10 +1,12 @@
 name: UV pipeline
-# Every 3 h a cheap check decides whether to run the full CAMS job: a newer CAMS run is
+# Every hour a cheap check decides whether to run the full CAMS job: a newer CAMS run is
 # expected, the city list changed, or `force` is set. A skipped cron self-heals on the next tick.
+# Hourly (not 3-hourly) because GitHub delays or drops many scheduled runs: on 2026-12-07 only
+# 2 of 8 ticks fired and the data went stale. A no-op tick costs ~20 s. Off-peak minute on purpose.
 # Runs only on schedule / manual dispatch: fork PRs never reach the secrets.
 on:
   schedule:
-    - cron: "17 */3 * * *"
+    - cron: "23 * * * *"
   workflow_dispatch:
     inputs:
       force:
@@ -21,7 +23,7 @@ jobs:
     if: github.repository == 'gitlood/sunblockornah-data'
     runs-on: ubuntu-latest
     # CAMS queue wait is capped at 40 min per attempt (fetch.py); 3 attempts with 15 min
-    # pauses fit in 150 min. A stuck run is killed and the next 3 h tick retries.
+    # pauses fit in 150 min. A stuck run is killed and the next hourly tick retries.
     timeout-minutes: 150
     permissions:
       contents: read

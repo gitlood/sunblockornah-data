@@ -1,6 +1,8 @@
 name: Stale data check
 # Fails (GitHub emails the repo owner) when the live cities.json is over 18 h old.
 # Test the alarm: Actions > Stale data check > Run workflow > simulate_stale = true.
+# Also keeps the schedules alive: GitHub disables scheduled workflows in public repos after
+# 60 days with no repo activity, and day to day only gh-pages bot pushes happen here.
 on:
   schedule:
     - cron: "43 6 * * *"
@@ -26,3 +28,21 @@ jobs:
         run: |
           if [ "$SIMULATE" = "true" ]; then S=--simulate-stale; else S=; fi
           cd pipeline && python3 -m uvpipe.stale $S
+
+  keepalive:
+    # Re-enabling the workflows via the API counts as activity and resets the 60-day timer.
+    # Separate job so it runs whether or not the data is stale.
+    if: github.repository == 'gitlood/sunblockornah-data'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Re-enable scheduled workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          for wf in uv-pipeline.yml stale-check.yml; do
+            gh api -X PUT "repos/$REPO/actions/workflows/$wf/enable"
+          done

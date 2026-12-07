@@ -7,7 +7,7 @@ Runs with no secrets and no network. Prints the reason and, under GitHub Actions
   - the published city ids differ from uvpipe.cities.CITIES
   - a CAMS run newer than the published one should be available by now
     (clock only: fetch.candidate_runs applies the availability lag)
-A missed cron therefore self-heals on the next 3 hourly tick.
+A missed cron therefore self-heals on the next hourly tick.
 Usage: python -m uvpipe.check --out DIR [--force]
 """
 import argparse
