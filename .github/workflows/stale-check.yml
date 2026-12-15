@@ -1,11 +1,15 @@
 name: Stale data check
 # Fails (GitHub emails the repo owner) when the live cities.json is over 18 h old.
 # Test the alarm: Actions > Stale data check > Run workflow > simulate_stale = true.
+# Every tick also dispatches the UV pipeline (its gate decides whether there is work), so this
+# schedule is a second, independent ticker: GitHub drops most scheduled runs here (Dec 2026: the
+# hourly UV cron fired only ~2x/day, and a 20 h gap on 12-14 made the data stale).
+# Runs every 3 h; it only fails (and emails) while the live data is over 18 h old.
 # Also keeps the schedules alive: GitHub disables scheduled workflows in public repos after
 # 60 days with no repo activity, and day to day only gh-pages bot pushes happen here.
 on:
   schedule:
-    - cron: "43 6 * * *"
+    - cron: "43 */3 * * *"
   workflow_dispatch:
     inputs:
       simulate_stale:
@@ -28,6 +32,21 @@ jobs:
         run: |
           if [ "$SIMULATE" = "true" ]; then S=--simulate-stale; else S=; fi
           cd pipeline && python3 -m uvpipe.stale $S
+
+  kick:
+    # Dispatch the UV pipeline. GITHUB_TOKEN may trigger workflow_dispatch (unlike push events).
+    # Skipped when testing the alarm so a simulated failure stays side-effect free.
+    if: github.repository == 'gitlood/sunblockornah-data' && inputs.simulate_stale != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch UV pipeline
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: gh api -X POST "repos/$REPO/actions/workflows/uv-pipeline.yml/dispatches" -f ref=main
 
   keepalive:
     # Re-enabling the workflows via the API counts as activity and resets the 60-day timer.
